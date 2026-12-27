@@ -1,0 +1,1 @@
+Noiron knows Noira code (.na files). Before you change a function, record or field, call look_up with its name to see every line that uses it and what else the change can reach. Call list_code to find your way in a project without reading whole files.

@@ -1,0 +1,28 @@
+# Builds the newest Noira and then Noiron with it, and talks to it with the official MCP client.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: Noiraverse/Noira
+          path: build/noira
+      - run: cd build/noira && cmd //c '.\bootstrap.bat' && cp build/bootstrap/stage2.exe ../noira.exe
+      - run: build/noira.exe test main.na && build/noira.exe build main.na --out build/noiron.exe
+      - run: pip install mcp && python tests/client.py build/noiron.exe

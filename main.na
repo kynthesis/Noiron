@@ -1,0 +1,215 @@
+# Noiron answers coding agents that ask where something is defined, what uses it and what a change to it can reach. It is a
+# server for the Model Context Protocol (MCP): an agent starts it and writes a line of JSON for each question. Noira's own
+# compiler finds the answers with `noira outline`, so they fit what the code really does.
+use json
+
+# `noira` is the compiler, and `answers` the file that it writes to, because everything Noiron prints itself has to be JSON.
+record Server noira="" answers=""
+
+# What `noira outline` said, and whether that went wrong.
+record Answer said="" wrong=false
+
+const newest = "2026-07-28"
+
+fn main()
+  let words = args()
+  if length(words) == 1 and contains(["version", "--version"], words[0])
+    print("noiron " + version())
+  else if length(words) > 0
+    print(trim(embed("usage.txt")))
+    if not contains(["help", "--help", "-h"], words[0])
+      exit(2)
+  else
+    serve()
+
+fn version() -> text
+  return trim(embed("version.txt"))
+
+fn serve()
+  let server = Server(noira=find_noira(), answers=f"{folder_for_answers()}/noiron-{clock()}.txt")
+  while true
+    let line = read_line()
+    if line == ""
+      break
+    if trim(line) == ""
+      continue
+    let said = reply(server, line)
+    if said != ""
+      print(said)
+      flush()
+  delete_file(server.answers) else
+    return
+
+# Every system has one, and they only keep what is written there for a while.
+fn folder_for_answers() -> text
+  for name in ["TEMP", "TMPDIR"]
+    if environment(name) != ""
+      return environment(name)
+  return "/tmp"
+
+# The one that `NOIRA` names, or the one next to Noiron, or the first one on the PATH. `start` looks there and never in the
+# current folder, where a project could have put a program of its own.
+fn find_noira() -> text
+  if environment("NOIRA") != ""
+    return environment("NOIRA")
+  let me = own_path()
+  let end = length(me)
+  while end > 0 and me[end - 1] != 47 and me[end - 1] != 92
+    end -= 1
+  let beside = slice(me, 0, end) + "noira"
+  if platform() == "windows"
+    beside += ".exe"
+  if exists(beside)
+    return beside
+  return "noira"
+
+# The answer to one line, or "" when it needs none.
+fn reply(server: Server, line: text) -> text
+  let j = read_json(line) else problem
+    return wrong("null", -32700, problem.message)
+  let at = inside_of(j, 0, "id")
+  let method = text_of(j, inside_of(j, 0, "method"))
+  if method == ""
+    # An answer, and Noiron never asks for one. Lists of requests were only in one old version of MCP.
+    if at >= 0
+      return ""
+    return wrong("null", -32600, "this is no request")
+  if at < 0
+    return ""
+  let id = j.values[at]
+  if is_text(j, at)
+    id = quoted(id)
+  else if j.kinds[at] != 48
+    return wrong("null", -32600, "an id is a text or a number")
+  let params = inside_of(j, 0, "params")
+  # Since 2026-07-28, each request says its version. Before, there was only `initialize`.
+  let asked = text_of(j, inside_of(j, inside_of(j, params, "_meta"), "io.modelcontextprotocol/protocolVersion"))
+  if asked != "" and asked != newest
+    return wrong_with(id, -32022, "Unsupported protocol version", f",\"data\":{{\"supported\":[\"{newest}\"],\"requested\":{quoted(asked)}}}")
+  let about = f"{{\"name\":\"noiron\",\"version\":{quoted(version())}}}"
+  let more = ""
+  if asked != ""
+    more = "\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":" + about + "},"
+  # The list of tools never changes while Noiron runs.
+  let kept = ""
+  if asked != ""
+    kept = "\"ttlMs\":3600000,\"cacheScope\":\"public\","
+  let can = "\"capabilities\":{\"tools\":{}},\"instructions\":" + quoted(trim(embed("instructions.txt")))
+  if method == "initialize"
+    let old = text_of(j, inside_of(j, params, "protocolVersion"))
+    if not contains(["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"], old)
+      old = "2025-11-25"
+    return right(id, f"\"protocolVersion\":\"{old}\",\"serverInfo\":{about}," + can)
+  if method == "server/discover"
+    return right(id, more + kept + f"\"supportedVersions\":[\"{newest}\"]," + can)
+  if method == "ping"
+    return right(id, "")
+  if method == "tools/list"
+    return right(id, more + kept + "\"tools\":" + join(lines(trim(embed("tools.json"))), ""))
+  if method == "tools/call"
+    let given = inside_of(j, params, "arguments")
+    let name = text_of(j, inside_of(j, params, "name"))
+    let answer = Answer()
+    if name == "look_up"
+      answer = look_up(server, j, given)
+    else if name == "list_code"
+      answer = list_code(server, text_of(j, inside_of(j, given, "path")))
+    else
+      return wrong(id, -32602, "there is no tool " + name)
+    return right(id, more + "\"content\":[{\"type\":\"text\",\"text\":" + quoted(answer.said) + f"}}],\"isError\":{answer.wrong}")
+  return wrong(id, -32601, "Noiron has no method " + method)
+
+fn right(id: text, result: text) -> text
+  return f"{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{{result}}}}}"
+
+fn wrong(id: text, code: int, message: text) -> text
+  return wrong_with(id, code, message, "")
+
+fn wrong_with(id: text, code: int, message: text, more: text) -> text
+  return f"{{\"jsonrpc\":\"2.0\",\"id\":{id},\"error\":{{\"code\":{code},\"message\":{quoted(message)}{more}}}}}"
+
+fn look_up(server: Server, j: Json, given: int) -> Answer
+  let name = trim(text_of(j, inside_of(j, given, "name")))
+  if name == "" or starts_with(name, "-") or length(split(name)) > 1
+    return Answer(said="`name` has to be one name, such as save, physics.load or Task.done.", wrong=true)
+  let words = ["outline"]
+  let i = -1
+  let folders = inside_of(j, given, "folders")
+  if folders >= 0
+    i = j.firsts[folders]
+  while i >= 0
+    if not is_folder(text_of(j, i))
+      return Answer(said="there is no folder " + text_of(j, i), wrong=true)
+    push(words, text_of(j, i))
+    i = j.nexts[i]
+  if length(words) == 1
+    push(words, ".")
+  push(words, name)
+  return ask(server, words)
+
+fn list_code(server: Server, path: text) -> Answer
+  if path == ""
+    path = "."
+  if not exists(path)
+    return Answer(said="there is no file or folder " + path, wrong=true)
+  return ask(server, ["outline", path])
+
+fn ask(server: Server, words: [text]) -> Answer
+  let started = start(server.noira, words, "", server.answers)
+  if started == 0
+    return Answer(said=f"Noiron can't start {server.noira}. Put noira next to noiron or into a folder on the PATH, or set NOIRA to its path. It has to be 0.3.144 or newer.", wrong=true)
+  let code = exit_code(started)
+  let said = read_file(server.answers) else problem
+    return Answer(said=problem.message, wrong=true)
+  if starts_with(said, "usage: ")
+    said = server.noira + " is too old for this. Noiron needs Noira 0.3.144 or newer."
+  return Answer(said=shortened(said), wrong=code != 0)
+
+# Agents have room for only so much, and some refuse a longer answer altogether. What a change can reach comes last and stays.
+fn shortened(said: text) -> text
+  let most = 24000
+  if length(said) <= most
+    return said
+  let out = ""
+  let left = 0
+  for line in lines(said)
+    if length(out) + length(line) < most or starts_with(line, "  through those, ")
+      out += line + "\n"
+    else
+      left += 1
+  return out + f"{left} lines are left out here. Ask for a field such as Task.done instead of the whole record, or for fewer folders."
+
+fn test_numbers()
+  expect(is_number("-1.5e+3"))
+  expect(not is_number("1}"))
+  expect(not is_number("-"))
+
+fn test_texts()
+  expect(plain_text("a\\u00e9\\ud83d\\ude00\\n\\\"") == "aé😀\n\"")
+  expect(quoted("a\"\\\n") == "\"a\\\"\\\\\\n\"")
+
+fn test_requests()
+  let server = Server()
+  expect(reply(server, "{") != "")
+  expect(contains(reply(server, "[]"), "-32600"))
+  expect(reply(server, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}") == "")
+  expect(reply(server, "{\"id\":\"a\\\"b\",\"method\":\"ping\"}") == "{\"jsonrpc\":\"2.0\",\"id\":\"a\\\"b\",\"result\":{}}")
+  expect(contains(reply(server, "{\"id\":1,\"method\":\"what\"}"), "-32601"))
+  expect(contains(reply(server, "{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}"), "\"protocolVersion\":\"2025-06-18\""))
+
+# Everything it says has to be JSON.
+fn test_answers()
+  let server = Server()
+  let meta = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}"
+  for method in ["initialize", "server/discover", "tools/list"]
+    for params in ["", meta, "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1900-01-01\"}"]
+      let said = try read_json(reply(server, "{\"id\":7,\"method\":\"" + method + "\",\"params\":{" + params + "}}"))
+      expect(said.values[inside_of(said, 0, "id")] == "7")
+      expect(contains(params, "1900") == (inside_of(said, 0, "error") >= 0))
+  let call = reply(server, "{\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"look_up\",\"arguments\":{\"name\":\"a b\"}}}")
+  expect(contains(call, "\"isError\":true"))
+
+fn test_shortened()
+  let said = shortened(join(filled(9000, "a line"), "\n") + "\n  through those, a change can reach 1 more: main\n")
+  expect(length(said) < 24300)
+  expect(contains(said, "1 more: main\n5572 lines are left out"))

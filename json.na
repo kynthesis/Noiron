@@ -1,0 +1,198 @@
+# Reads and writes JSON. All values of a text are in one list, and a number says which one is meant. Taken from Noice's json.na,
+# without what only windows and models need.
+
+# `kinds` has the first letter of each value, or 48 for a number, true, false and null. `values` has texts without their quotes and
+# escapes, and the rest as it was written.
+record Json kinds:[int] values:[text] names:[text] firsts:[int] nexts:[int]
+
+fn read_json(source: text) -> Json or mistake
+  let out = Json()
+  let end = try add_value(out, source, after_space(source, 0), "", 0)
+  if after_space(source, end) < length(source)
+    fail f"there is something after the end, at {end}"
+  return out
+
+fn after_space(s: text, from: int) -> int
+  let i = from
+  while i < length(s) and s[i] <= 32
+    i += 1
+  return i
+
+# Adds the value at `from` and gives back where it ends. `deep` keeps a broken message from using up all of the stack.
+fn add_value(out: Json, s: text, from: int, name: text, deep: int) -> int or mistake
+  if from >= length(s) or deep > 200
+    fail f"the text ends too early, or goes too deep, at {from}"
+  let me = length(out.kinds)
+  let c = s[from]
+  push(out.kinds, c)
+  push(out.values, "")
+  push(out.names, name)
+  push(out.firsts, -1)
+  push(out.nexts, -1)
+  if c == 34
+    let end = try end_of_text(s, from)
+    out.values[me] = plain_text(slice(s, from + 1, end - 1))
+    return end
+  if c == 123 or c == 91
+    return try add_inside(out, s, from, me, deep)
+  let i = from
+  while i < length(s) and s[i] > 32 and s[i] != 44 and s[i] != 93 and s[i] != 125
+    i += 1
+  let word = slice(s, from, i)
+  if not contains(["true", "false", "null"], word) and not is_number(word)
+    fail f"there is no value at {from}"
+  out.kinds[me] = 48
+  out.values[me] = word
+  return i
+
+# Only what JSON allows, because the number of a request goes back as it was written.
+fn is_number(word: text) -> bool
+  let i = 0
+  if starts_with(word, "-")
+    i = 1
+  if i == length(word) or word[i] < 48 or word[i] > 57
+    return false
+  while i < length(word)
+    let c = word[i]
+    if not (c >= 48 and c <= 57 or c == 43 or c == 45 or c == 46 or c == 69 or c == 101)
+      return false
+    i += 1
+  return true
+
+fn add_inside(out: Json, s: text, from: int, me: int, deep: int) -> int or mistake
+  let i = after_space(s, from + 1)
+  # What closes it: ] or }.
+  let close = s[from] + 2
+  let last = -1
+  while i < length(s) and s[i] != close
+    if last >= 0
+      if s[i] != 44
+        fail f"a comma is missing at {i}"
+      i = after_space(s, i + 1)
+    let name = ""
+    if close == 125
+      if i >= length(s) or s[i] != 34
+        fail f"a name is missing at {i}"
+      let end = try end_of_text(s, i)
+      name = plain_text(slice(s, i + 1, end - 1))
+      i = after_space(s, end)
+      if i >= length(s) or s[i] != 58
+        fail f"a colon is missing at {i}"
+      i = after_space(s, i + 1)
+    let now = length(out.kinds)
+    i = after_space(s, try add_value(out, s, i, name, deep + 1))
+    if last < 0
+      out.firsts[me] = now
+    else
+      out.nexts[last] = now
+    last = now
+  if i >= length(s)
+    fail f"the end is missing of what begins at {from}"
+  return i + 1
+
+fn end_of_text(s: text, from: int) -> int or mistake
+  let i = from + 1
+  while i < length(s) and s[i] != 34
+    if s[i] == 92
+      i += 1
+    i += 1
+  if i >= length(s)
+    fail f"the end is missing of the text at {from}"
+  return i + 1
+
+fn plain_text(s: text) -> text
+  if not contains(s, "\\")
+    return s
+  let out: [int] = []
+  let i = 0
+  while i < length(s)
+    let c = s[i]
+    i += 1
+    if c != 92 or i == length(s)
+      push(out, c)
+      continue
+    c = s[i]
+    i += 1
+    if c == 117
+      let n = hex_at(s, i)
+      i += 4
+      if n >= 55296 and n < 56320 and i + 5 < length(s) and s[i] == 92 and s[i + 1] == 117
+        # A sign such as an emoji is written as two halves.
+        let low = hex_at(s, i + 2)
+        if low >= 56320 and low < 57344
+          n = 65536 + (n - 55296) * 1024 + low - 56320
+          i += 6
+      if n >= 55296 and n < 57344 or n == 0
+        n = 65533
+      push_letter(out, n)
+    else if c == 110
+      push(out, 10)
+    else if c == 116
+      push(out, 9)
+    else if c == 114
+      push(out, 13)
+    else if c == 98
+      push(out, 8)
+    else if c == 102
+      push(out, 12)
+    else
+      push(out, c)
+  return from_bytes(out)
+
+# In UTF-8.
+fn push_letter(out: [int], n: int)
+  if n < 128
+    push(out, n)
+  else if n < 2048
+    push(out, 192 + n // 64, 128 + n % 64)
+  else if n < 65536
+    push(out, 224 + n // 4096, 128 + n // 64 % 64, 128 + n % 64)
+  else
+    push(out, 240 + n // 262144, 128 + n // 4096 % 64, 128 + n // 64 % 64, 128 + n % 64)
+
+fn hex_at(s: text, at: int) -> int
+  let n = 0
+  for k in at..min(at + 4, length(s))
+    n = n * 16 + max(find("0123456789abcdef", lower(slice(s, k, k + 1))), 0)
+  return n
+
+# The value with this name in an object, or -1. In -1 there is nothing, so a chain of these needs only one check.
+fn inside_of(j: Json, at: int, name: text) -> int
+  if at < 0
+    return -1
+  let i = j.firsts[at]
+  while i >= 0
+    if j.names[i] == name
+      return i
+    i = j.nexts[i]
+  return -1
+
+fn is_text(j: Json, at: int) -> bool
+  return at >= 0 and j.kinds[at] == 34
+
+fn text_of(j: Json, at: int) -> text
+  if not is_text(j, at)
+    return ""
+  return j.values[at]
+
+# What JSON writes for a text, with its quotes.
+fn quoted(what: text) -> text
+  let out = "\""
+  let from = 0
+  for i in 0..length(what)
+    let c = what[i]
+    if c >= 32 and c != 34 and c != 92
+      continue
+    out += slice(what, from, i)
+    from = i + 1
+    if c == 10
+      out += "\\n"
+    else if c == 13
+      out += "\\r"
+    else if c == 9
+      out += "\\t"
+    else if c < 32
+      out += "\\u00" + slice("0123456789abcdef", c // 16, c // 16 + 1) + slice("0123456789abcdef", c % 16, c % 16 + 1)
+    else
+      out += "\\" + slice(what, i, i + 1)
+  return out + slice(what, from, length(what)) + "\""

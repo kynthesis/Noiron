@@ -1,0 +1,11 @@
+use shapes
+
+record Room name="" width=2
+
+fn main()
+  let room = Room(name="kitchen", width=3)
+  print(f"{room.name}: {size_of(room)}")
+
+# In square metres.
+fn size_of(room: Room) -> int
+  return shapes.area(room.width)

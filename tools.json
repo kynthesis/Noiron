@@ -1,0 +1,14 @@
+[
+{"name":"look_up","title":"Look up a name in Noira code",
+"description":"Finds a function, record, enum, constant, field or choice in Noira (.na) code: where it is defined with its comment, what it calls, every line that uses it, and everything else a change to it can reach through its callers. The answer comes from Noira's compiler, so use it in place of a text search, and before you change something.",
+"inputSchema":{"type":"object","properties":{
+"name":{"type":"string","description":"One name: save, physics.load for something in a library, or Task.done for a field of a record or a choice of an enum."},
+"folders":{"type":"array","items":{"type":"string"},"description":"The projects to search, with all folders inside them. Without this it is the current project. To see who uses a library in other projects, put the library's own folder first."}},
+"required":["name"]},
+"annotations":{"readOnlyHint":true,"openWorldHint":false}},
+{"name":"list_code","title":"List Noira files or what is in one",
+"description":"For a folder, lists every Noira (.na) file with its length and what it is for. For a file, lists its records, constants and functions with their lines and comments. Use it to find your way without reading whole files.",
+"inputSchema":{"type":"object","properties":{
+"path":{"type":"string","description":"A folder or a .na file. Without this it is the current project."}}},
+"annotations":{"readOnlyHint":true,"openWorldHint":false}}
+]

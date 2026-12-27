@@ -1,0 +1,7 @@
+usage: noiron
+       noiron version
+
+Noiron is an MCP server. A coding agent starts it without any words and asks it where something in Noira code is defined,
+what uses it and what a change to it can reach. The README says how to add it to Claude Code, Codex and others.
+
+It needs Noira 0.3.144 or newer, and takes the one that NOIRA names, or the one next to it, or the first one on the PATH.
