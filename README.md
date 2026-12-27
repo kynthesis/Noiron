@@ -81,4 +81,4 @@ If Noiron is useful to you, you can [sponsor its development on GitHub](https://
 
 ## License
 
-[Apache 2.0](https://github.com/Noiraverse/Noiron/blob/main/LICENSE)
+[Apache 2.0](https://github.com/Noiraverse/Noiron/blob/main/LICENSE). A changed version needs a name of its own, and [NAMES.md](https://github.com/Noiraverse/Noiron/blob/main/NAMES.md) says how you can use ours.
