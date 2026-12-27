@@ -165,15 +165,17 @@ fn ask(server: Server, words: [text]) -> Answer
     said = server.noira + " is too old for this. Noiron needs Noira 0.3.144 or newer."
   return Answer(said=shortened(said), wrong=code != 0)
 
-# Agents have room for only so much, and some refuse a longer answer altogether. What a change can reach comes last and stays.
+# Agents have room for only so much, and some refuse a longer answer altogether. What a change can reach stays,
+# and so do the last lines, which say what may be missing.
 fn shortened(said: text) -> text
   let most = 24000
   if length(said) <= most
     return said
   let out = ""
   let left = 0
-  for line in lines(said)
-    if length(out) + length(line) < most or starts_with(line, "  through those, ")
+  let all = lines(said)
+  for i, line in all
+    if length(out) + length(line) < most or starts_with(line, "  through those, ") or i >= length(all) - 4
       out += line + "\n"
     else
       left += 1
@@ -210,6 +212,6 @@ fn test_answers()
   expect(contains(call, "\"isError\":true"))
 
 fn test_shortened()
-  let said = shortened(join(filled(9000, "a line"), "\n") + "\n  through those, a change can reach 1 more: main\n")
+  let said = shortened(join(filled(9000, "a line"), "\n") + "\n  through those, a change can reach 1 more: main\nSomething may be missing here.\n")
   expect(length(said) < 24300)
-  expect(contains(said, "1 more: main\n5572 lines are left out"))
+  expect(contains(said, "1 more: main\nSomething may be missing here.\n"))

@@ -24,18 +24,19 @@ libraries/shapes.na:1 fn area(side: int) -> int
 
 The answers come from Noira's own compiler. So `Task.done` finds the lines with the `done` of a `Task`, and leaves out a `done` that belongs to another record. If a mistake in the code hides whose field it is, the answer says "maybe".
 
+Besides one project, it can search a folder with many of them. When a program uses a library that isn't downloaded or has lines that can't be read, the answer says that something may be missing. It leaves out the rules of games, which [NoirEngine](https://github.com/Noiraverse/NoirEngine) reads, and everything that isn't Noira.
+
 There is no index to build or keep up to date, because Noiron reads the code again for each question. That takes about half a second for the compiler's repository and two seconds for Noice, which has 68,000 lines.
 
 ## Set it up
 
-You need Noira 0.3.144 or newer. The last release is older, so build Noira yourself for now: clone [its repository](https://github.com/Noiraverse/Noira), run `bootstrap.bat` there, and copy `build\bootstrap\stage2.exe` as `noira.exe` into a folder on your `PATH`.
-
-Then build Noiron in this folder:
+There is no download yet, so you build it, on Windows and with Git. Clone this repository, and in its folder run this with a folder for the programs:
 
 ```
-mkdir build
-noira build main.na --out build/noiron.exe
+.\update.bat C:\Tools
 ```
+
+It gets the newest Noiron and [Noira](https://github.com/Noiraverse/Noira), builds both, runs Noiron's tests and puts `noiron.exe` and `noira.exe` into that folder. Run it again to update them. An agent that is open goes on with the old Noiron until you start it again.
 
 Tell your agent where it is, with the full path.
 
@@ -53,7 +54,7 @@ codex mcp add noiron -- C:\Tools\noiron.exe
 
 Any other agent that can start a local MCP server needs only that path, and no other words. Noiron speaks MCP 2026-07-28 and the versions before it, from 2024-11-05 on.
 
-Noiron takes the `noira` that the environment variable `NOIRA` names. Without that, it's the one next to Noiron, or the first one on your `PATH`.
+To use another Noira, it has to be 0.3.144 or newer. Noiron takes the `noira` that the environment variable `NOIRA` names. Without that, it's the one next to Noiron, or the first one on your `PATH`.
 
 ## What is where
 
