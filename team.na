@@ -4,9 +4,11 @@
 
 library "kernel32.dll"
   fn windows_time(out: bytes) = "GetSystemTimeAsFileTime"
+  fn windows_process() -> int32 = "GetCurrentProcessId"
 
 library "libc.so.6", "libSystem.B.dylib"
   fn unix_time(nothing: int) -> int = "time"
+  fn unix_process() -> int32 = "getpid"
 
 # `kind` is one of `kinds`, or `left` for work whose agent went away before it was done. No `project` means all of them.
 # `at` is when it was written or changed, in seconds since 1970.
@@ -21,7 +23,7 @@ const day = 86400
 const room = 12000
 
 fn new_desk() -> Desk
-  return Desk(folder=folder_of_team(), tag=slice(code_of(clock()), 2, 5))
+  return Desk(folder=folder_of_team(), tag=slice(new_code(), 2, 5))
 
 fn folder_of_team() -> text
   if environment("NOIRON_TEAM") != ""
@@ -38,6 +40,15 @@ fn now() -> int
     # In steps of 100 nanoseconds since 1601.
     return (bit_and(get_int32(out, 0), 4294967295) + get_int32(out, 4) * 4294967296) // 10000000 - 11644473600
   return unix_time(0)
+
+# Two agents can ask in the same microsecond, so the number of the process is in it too.
+fn new_code() -> text
+  let process = 0
+  if platform() == "windows"
+    process = windows_process()
+  else
+    process = unix_process()
+  return code_of(wrapping_add(wrapping_mul(clock(), 4294967296), process))
 
 # Five letters and digits, which look random, for a number.
 fn code_of(n: int) -> text
@@ -112,7 +123,7 @@ fn all_notes(desk: Desk) -> [Note]
 
 # Windows refuses for a moment while another program replaces the file.
 fn patient_read(path: text) -> text
-  for i in 0..5
+  for i in 0..20
     let file = read_file(path) else
       sleep(5000)
       continue
@@ -238,7 +249,7 @@ fn news(desk: Desk) -> text
     out += f"  {note.kind}" + slice(shown(note), 1, length(shown(note)))
   let gone: [text] = []
   for id, file in desk.seen
-    if not contains(there, id)
+    if not contains(there, id) and not exists(path_of(desk, id))
       push(gone, id)
   for id in gone
     let note = read_note(id, desk.seen[id])
@@ -281,9 +292,9 @@ fn tell_team(desk: Desk, kind: text, project: text, said: text, id: text) -> tex
       return f"The team knows that already, from {note.by}: {note.id}"
   try put_away(desk, notes)
   let note = Note(kind=kind, project=about, by=desk.who + " " + desk.tag, at=now(), said=what)
-  note.id = code_of(clock())
+  note.id = new_code()
   while exists(path_of(desk, note.id))
-    note.id = code_of(clock())
+    note.id = new_code()
   try save(desk, note)
   desk.seen[note.id] = written(note)
   if kind != "work"

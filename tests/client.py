@@ -75,15 +75,16 @@ def as_a_team():
     assert "Done lately" in claude.call("read_team", project="noice")
     claude.stop()
 
-def all_at_once():
+def all_at_once(project):
     """Eight agents write 25 notes each at the same time and change them, and none may get lost or break."""
     agents = [Agent(f"agent{i}") for i in range(8)]
     for k in range(25):
         for i, agent in enumerate(agents):
-            agent.send("tools/call", name="tell_team", arguments={"kind": "trap", "project": "Rush", "text": f"trap {i}-{k} " + "x" * 200})
+            agent.send("tools/call", name="tell_team", arguments={"kind": "trap", "project": project, "text": f"trap {i}-{k} " + "x" * 200})
     answers = [json.loads(agent.run.stdout.readline())["result"] for _ in range(25) for agent in agents]
     assert not any(answer["isError"] for answer in answers), answers
     names = [answer["content"][0]["text"][9:14] for answer in answers]
+    assert len(set(names)) == 200, sorted(names)
     # Everybody changes the same note.
     for k in range(25):
         for agent in agents:
@@ -94,11 +95,12 @@ def all_at_once():
         agent.stop()
     files = [file for file in pathlib.Path(notes.name).iterdir() if file.is_file()]
     texts = [file.read_text(encoding="utf-8") for file in files]
-    assert sum("trap " in text and "Rush" in text for text in texts) == 199 and sum("changed" in text for text in texts) == 1, len(files)
+    assert sum("trap " in text and project in text for text in texts) == 199 and sum("changed" in text and project in text for text in texts) == 1, len(files)
     assert all(file.suffix == ".txt" for file in files), files
 
 asyncio.run(with_the_client())
 without_a_handshake()
 as_a_team()
-all_at_once()
+for i in range(5):
+    all_at_once(f"Rush{i}")
 print("all well")
