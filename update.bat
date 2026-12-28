@@ -5,7 +5,7 @@ setlocal
 if "%~1"=="" (echo usage: update.bat FOLDER& exit /b 2)
 if "%~2"=="" (cd /d "%~dp0" && git pull -q --ff-only && call "%~f0" "%~f1" pulled & exit /b)
 if not exist build mkdir build
-if exist build\noira\.git (git -C build\noira pull -q --ff-only) else (git clone -q --depth 1 https://github.com/Noiraverse/Noira.git build\noira)
+if exist build\noira\.git (git -C build\noira pull -q --ff-only) else (git clone -q --depth 1 https://github.com/kynthesis/Noira.git build\noira)
 if errorlevel 1 exit /b 1
 pushd build\noira
 call .\bootstrap.bat || (popd & exit /b 1)
