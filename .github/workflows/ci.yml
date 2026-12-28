@@ -26,3 +26,10 @@ jobs:
       - run: cd build/noira && cmd //c '.\bootstrap.bat' && cp build/bootstrap/stage2.exe ../noira.exe
       - run: build/noira.exe test main.na && build/noira.exe build main.na --out build/noiron.exe
       - run: pip install mcp && python tests/client.py build/noiron.exe
+      - run: sha256sum build/noiron.exe build/noira.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: noiron-windows
+          path: |
+            build/noiron.exe
+            build/noira.exe

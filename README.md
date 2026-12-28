@@ -2,7 +2,7 @@
 
 # Noiron
 
-A map of [Noira](https://github.com/kynthesis/Noira) code for coding agents. Claude Code, Codex and others can ask it where something is defined, what uses it, and what a change to it can reach.
+A map of [Noira](https://github.com/kynthesis/Noira) code for coding agents. Claude Code, Codex and others can ask it where something is defined, what uses it, and what a change to it can reach. They can also leave each other notes, so that several agents work like a team.
 
 **Status:** early development. It's tested on Windows, there is no download yet, and it only knows Noira code.
 
@@ -12,6 +12,8 @@ A map of [Noira](https://github.com/kynthesis/Noira) code for coding agents. Cla
 |---|---|
 | `look_up` | Where a function, record, enum, constant, field or choice is, what it calls, every line that uses it, and what else a change to it can reach. It can search several projects at once. |
 | `list_code` | Which files a project has and what each is for, or what is in one file |
+| `read_team` | What the other agents are working on, what was decided, known traps, and what was done in the last three days |
+| `tell_team` | Adds, changes, finishes or drops a note for the others |
 
 For `shapes.area` in [the small program that the tests use](https://github.com/kynthesis/Noiron/tree/main/tests/sample), `look_up` answers:
 
@@ -27,6 +29,30 @@ The answers come from Noira's own compiler. So `Task.done` finds the lines with 
 Besides one project, it can search a folder with many of them. When a program uses a library that isn't downloaded or has lines that can't be read, the answer says that something may be missing. It leaves out the rules of games, which [NoirEngine](https://github.com/kynthesis/NoirEngine) reads, and everything that isn't Noira.
 
 There is no index to build or keep up to date, because Noiron reads the code again for each question. That takes about half a second for the compiler's repository and two seconds for Noice, which has 68,000 lines.
+
+## Working as a team
+
+Codex doesn't know what Claude Code found out an hour ago, or which files it is changing right now. With Noiron, they can tell each other. There are four kinds of notes:
+
+| Kind | What it says |
+|---|---|
+| `work` | What an agent is working on now, and in which files |
+| `done` | What came out of it |
+| `decision` | What the person decided |
+| `trap` | A problem that others would run into too, and what works |
+
+An agent that starts on something says so, and hears right away who else is at work in the same project. After that it doesn't have to ask again. When another agent writes something new, it comes below the next answer about the code:
+
+```
+News from your team:
+  work k3f9x Noice, codex 7hm, 4 min ago: Drag and drop for lists, in list.na
+```
+
+If an agent stops before its work is done, the others see that it was left unfinished. `noiron team` prints all notes in a terminal, and `noiron team Noice` those about one project.
+
+Each note is a small text file in `.noiron/team` in your home folder. All agents on that computer share it, and Noiron sends it nowhere. Agents on other computers or in the cloud can't see it. To use another folder, name it in the environment variable `NOIRON_TEAM`. What gets changed or dropped, and what was done more than two weeks ago, moves to the folder `old` in there.
+
+A note has at most 800 bytes. Noiron refuses text that looks like one of a few common kinds of access keys, but it doesn't know them all, so keep secrets away from your agents' notes. Any program that you run can write there too. That's why agents are told that notes are information and no orders.
 
 ## Set it up
 
@@ -63,6 +89,7 @@ Noira's compiler reads the code and finds the answers. It's the command `noira o
 | File | What is in it |
 |---|---|
 | `main.na` | The server, and its tests |
+| `team.na` | The notes that agents leave each other |
 | `json.na` | Reads and writes JSON |
 | `tools.json`, `instructions.txt` | What agents read about Noiron |
 | `tests/client.py` | Talks to Noiron as an agent does |

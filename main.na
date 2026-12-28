@@ -1,7 +1,9 @@
 # Noiron answers coding agents that ask where something is defined, what uses it and what a change to it can reach. It is a
 # server for the Model Context Protocol (MCP): an agent starts it and writes a line of JSON for each question. Noira's own
-# compiler finds the answers with `noira outline`, so they fit what the code really does.
+# compiler finds the answers with `noira outline`, so they fit what the code really does. Agents of one team also leave each
+# other notes here, which `team.na` keeps.
 use json
+use team
 
 # `noira` is the compiler, and `answers` the file that it writes to, because everything Noiron prints itself has to be JSON.
 record Server noira="" answers=""
@@ -15,6 +17,11 @@ fn main()
   let words = args()
   if length(words) == 1 and contains(["version", "--version"], words[0])
     print("noiron " + version())
+  else if length(words) > 0 and length(words) < 3 and words[0] == "team"
+    let project = ""
+    if length(words) == 2
+      project = words[1]
+    write(team.read_team(team.new_desk(), project, ""))
   else if length(words) > 0
     print(trim(embed("usage.txt")))
     if not contains(["help", "--help", "-h"], words[0])
@@ -27,16 +34,18 @@ fn version() -> text
 
 fn serve()
   let server = Server(noira=find_noira(), answers=f"{folder_for_answers()}/noiron-{clock()}.txt")
+  let desk = team.new_desk()
   while true
     let line = read_line()
     if line == ""
       break
     if trim(line) == ""
       continue
-    let said = reply(server, line)
+    let said = reply(server, desk, line)
     if said != ""
       print(said)
       flush()
+  team.leave(desk)
   delete_file(server.answers) else
     return
 
@@ -64,7 +73,7 @@ fn find_noira() -> text
   return "noira"
 
 # The answer to one line, or "" when it needs none.
-fn reply(server: Server, line: text) -> text
+fn reply(server: Server, desk: team.Desk, line: text) -> text
   let j = read_json(line) else problem
     return wrong("null", -32700, problem.message)
   let at = inside_of(j, 0, "id")
@@ -86,6 +95,7 @@ fn reply(server: Server, line: text) -> text
   let asked = text_of(j, inside_of(j, inside_of(j, params, "_meta"), "io.modelcontextprotocol/protocolVersion"))
   if asked != "" and asked != newest
     return wrong_with(id, -32022, "Unsupported protocol version", f",\"data\":{{\"supported\":[\"{newest}\"],\"requested\":{quoted(asked)}}}")
+  meet(desk, text_of(j, inside_of(j, inside_of(j, inside_of(j, params, "_meta"), "io.modelcontextprotocol/clientInfo"), "name")))
   let about = f"{{\"name\":\"noiron\",\"version\":{quoted(version())}}}"
   let more = ""
   if asked != ""
@@ -96,6 +106,7 @@ fn reply(server: Server, line: text) -> text
     kept = "\"ttlMs\":3600000,\"cacheScope\":\"public\","
   let can = "\"capabilities\":{\"tools\":{}},\"instructions\":" + quoted(trim(embed("instructions.txt")))
   if method == "initialize"
+    meet(desk, text_of(j, inside_of(j, inside_of(j, params, "clientInfo"), "name")))
     let old = text_of(j, inside_of(j, params, "protocolVersion"))
     if not contains(["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"], old)
       old = "2025-11-25"
@@ -112,8 +123,14 @@ fn reply(server: Server, line: text) -> text
     let answer = Answer()
     if name == "look_up"
       answer = look_up(server, j, given)
+      answer.said += team.news(desk)
     else if name == "list_code"
       answer = list_code(server, text_of(j, inside_of(j, given, "path")))
+      answer.said += team.news(desk)
+    else if name == "read_team"
+      answer.said = team.read_team(desk, trim(text_of(j, inside_of(j, given, "project"))), text_of(j, inside_of(j, given, "words")))
+    else if name == "tell_team"
+      answer = tell(desk, j, given)
     else
       return wrong(id, -32602, "there is no tool " + name)
     return right(id, more + "\"content\":[{\"type\":\"text\",\"text\":" + quoted(answer.said) + f"}}],\"isError\":{answer.wrong}")
@@ -127,6 +144,22 @@ fn wrong(id: text, code: int, message: text) -> text
 
 fn wrong_with(id: text, code: int, message: text, more: text) -> text
   return f"{{\"jsonrpc\":\"2.0\",\"id\":{id},\"error\":{{\"code\":{code},\"message\":{quoted(message)}{more}}}}}"
+
+# The others read in each note which agent wrote it. Codex calls itself codex-mcp-client.
+fn meet(desk: team.Desk, name: text)
+  for end in ["-mcp-client", "-client"]
+    if ends_with(name, end)
+      name = slice(name, 0, length(name) - length(end))
+  if name != ""
+    desk.who = slice(join(split(name), " "), 0, min(length(name), 40))
+
+fn tell(desk: team.Desk, j: Json, given: int) -> Answer
+  let words: [text] = []
+  for name in ["kind", "project", "text", "note"]
+    push(words, text_of(j, inside_of(j, given, name)))
+  let said = team.tell_team(desk, words[0], words[1], words[2], words[3]) else problem
+    return Answer(said=problem.message, wrong=true)
+  return Answer(said=said + "\n" + team.news(desk))
 
 fn look_up(server: Server, j: Json, given: int) -> Answer
   let name = trim(text_of(j, inside_of(j, given, "name")))
@@ -192,24 +225,33 @@ fn test_texts()
 
 fn test_requests()
   let server = Server()
-  expect(reply(server, "{") != "")
-  expect(contains(reply(server, "[]"), "-32600"))
-  expect(reply(server, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}") == "")
-  expect(reply(server, "{\"id\":\"a\\\"b\",\"method\":\"ping\"}") == "{\"jsonrpc\":\"2.0\",\"id\":\"a\\\"b\",\"result\":{}}")
-  expect(contains(reply(server, "{\"id\":1,\"method\":\"what\"}"), "-32601"))
-  expect(contains(reply(server, "{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}"), "\"protocolVersion\":\"2025-06-18\""))
+  let desk = team.Desk()
+  expect(reply(server, desk, "{") != "")
+  expect(contains(reply(server, desk, "[]"), "-32600"))
+  expect(reply(server, desk, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}") == "")
+  expect(reply(server, desk, "{\"id\":\"a\\\"b\",\"method\":\"ping\"}") == "{\"jsonrpc\":\"2.0\",\"id\":\"a\\\"b\",\"result\":{}}")
+  expect(contains(reply(server, desk, "{\"id\":1,\"method\":\"what\"}"), "-32601"))
+  expect(contains(reply(server, desk, "{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}"), "\"protocolVersion\":\"2025-06-18\""))
 
 # Everything it says has to be JSON.
 fn test_answers()
   let server = Server()
+  let desk = team.Desk()
   let meta = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}"
   for method in ["initialize", "server/discover", "tools/list"]
     for params in ["", meta, "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1900-01-01\"}"]
-      let said = try read_json(reply(server, "{\"id\":7,\"method\":\"" + method + "\",\"params\":{" + params + "}}"))
+      let said = try read_json(reply(server, desk, "{\"id\":7,\"method\":\"" + method + "\",\"params\":{" + params + "}}"))
       expect(said.values[inside_of(said, 0, "id")] == "7")
       expect(contains(params, "1900") == (inside_of(said, 0, "error") >= 0))
-  let call = reply(server, "{\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"look_up\",\"arguments\":{\"name\":\"a b\"}}}")
+  let call = reply(server, desk, "{\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"look_up\",\"arguments\":{\"name\":\"a b\"}}}")
   expect(contains(call, "\"isError\":true"))
+
+fn test_names()
+  let desk = team.Desk()
+  meet(desk, "codex-mcp-client")
+  expect(desk.who == "codex")
+  meet(desk, "")
+  expect(desk.who == "codex")
 
 fn test_shortened()
   let said = shortened(join(filled(9000, "a line"), "\n") + "\n  through those, a change can reach 1 more: main\nSomething may be missing here.\n")
