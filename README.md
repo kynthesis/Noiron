@@ -1,8 +1,8 @@
-<p align="center"><img src="https://raw.githubusercontent.com/kynthesis/Noiron/main/assets/logo/noiron_logo.png" alt="Noiron logo: a cream cat inside a grey ring of connected dots" width="320"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Nolygon/Noiron/main/assets/logo/noiron_logo.png" alt="Noiron logo: a cream cat inside a grey ring of connected dots" width="320"></p>
 
 # Noiron
 
-A map of [Noira](https://github.com/kynthesis/Noira) code for coding agents. Claude Code, Codex and others can ask it where something is defined, what uses it, and what a change to it can reach. They can also leave each other notes, so that several agents work like a team.
+A map of [Noira](https://github.com/Nolygon/Noira) code for coding agents. Claude Code, Codex and others can ask it where something is defined, what uses it, and what a change to it can reach. They can also leave each other notes, so that several agents work like a team.
 
 **Status:** early development. It's tested on Windows, there is no download yet, and it only knows Noira code.
 
@@ -15,7 +15,7 @@ A map of [Noira](https://github.com/kynthesis/Noira) code for coding agents. Cla
 | `read_team` | What the other agents are working on, what was decided, known traps, and what was done in the last three days |
 | `tell_team` | Adds, changes, finishes or drops a note for the others |
 
-For `shapes.area` in [the small program that the tests use](https://github.com/kynthesis/Noiron/tree/main/tests/sample), `look_up` answers:
+For `shapes.area` in [the small program that the tests use](https://github.com/Nolygon/Noiron/tree/main/tests/sample), `look_up` answers:
 
 ```
 libraries/shapes.na:1 fn area(side: int) -> int
@@ -26,7 +26,7 @@ libraries/shapes.na:1 fn area(side: int) -> int
 
 The answers come from Noira's own compiler. So `Task.done` finds the lines with the `done` of a `Task`, and leaves out a `done` that belongs to another record. If a mistake in the code hides whose field it is, the answer says "maybe".
 
-Besides one project, it can search a folder with many of them. When a program uses a library that isn't downloaded or has lines that can't be read, the answer says that something may be missing. It leaves out the rules of games, which [NoirEngine](https://github.com/kynthesis/NoirEngine) reads, and everything that isn't Noira.
+Besides one project, it can search a folder with many of them. When a program uses a library that isn't downloaded or has lines that can't be read, the answer says that something may be missing. It leaves out the rules of games, which [NoirEngine](https://github.com/Nolygon/NoirEngine) reads, and everything that isn't Noira.
 
 There is no index to build or keep up to date, because Noiron reads the code again for each question. That takes about half a second for the compiler's repository and two seconds for Noice, which has 68,000 lines.
 
@@ -62,7 +62,7 @@ There is no download yet, so you build it, on Windows and with Git. Clone this r
 .\update.bat C:\Tools
 ```
 
-It gets the newest Noiron and [Noira](https://github.com/kynthesis/Noira), builds both, runs Noiron's tests and puts `noiron.exe` and `noira.exe` into that folder. Run it again to update them. An agent that is open goes on with the old Noiron until you start it again.
+It gets the newest Noiron and [Noira](https://github.com/Nolygon/Noira), builds both, runs Noiron's tests and puts `noiron.exe` and `noira.exe` into that folder. Run it again to update them. An agent that is open goes on with the old Noiron until you start it again.
 
 Tell your agent where it is, with the full path.
 
@@ -108,4 +108,4 @@ If Noiron is useful to you, you can [sponsor its development on GitHub](https://
 
 ## License
 
-[Apache 2.0](https://github.com/kynthesis/Noiron/blob/main/LICENSE). A changed version needs a name of its own, and [NAMES.md](https://github.com/kynthesis/Noiron/blob/main/NAMES.md) says how you can use ours.
+[Apache 2.0](https://github.com/Nolygon/Noiron/blob/main/LICENSE). A changed version needs a name of its own, and [NAMES.md](https://github.com/Nolygon/Noiron/blob/main/NAMES.md) says how you can use ours.
