@@ -5,8 +5,12 @@ setlocal
 if "%~1"=="" (echo usage: update.bat FOLDER& exit /b 2)
 if "%~2"=="" (cd /d "%~dp0" && git pull -q --ff-only && call "%~f0" "%~f1" pulled & exit /b)
 if not exist build mkdir build
-if exist build\noira\.git (git -C build\noira pull -q --ff-only) else (git clone -q --depth 1 https://github.com/kynthesis/Noira.git build\noira)
-if errorlevel 1 exit /b 1
+if not exist build\noira\.git git clone -q --depth 1 https://github.com/Nolygon/Noira.git build\noira || exit /b 1
+git -C build\noira remote set-url origin https://github.com/Nolygon/Noira.git || exit /b 1
+git -C build\noira pull -q --ff-only || exit /b 1
+rem Noira is private, so its first compiler comes with the GitHub sign-in of this PC. bootstrap.bat checks what it is.
+for /f "tokens=2 delims==" %%v in ('findstr /b "version=" build\noira\stage0') do set "first=%%v"
+if not exist "build\noira\build\stage0\noira-%first%.exe" gh release download "compiler-v%first%" --repo Nolygon/Noira --pattern noira.exe --output "build\noira\build\stage0\noira-%first%.exe" || (echo Sign in with: gh auth login& exit /b 1)
 pushd build\noira
 call .\bootstrap.bat || (popd & exit /b 1)
 popd

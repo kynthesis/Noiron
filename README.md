@@ -56,7 +56,7 @@ A note has at most 800 bytes. Noiron refuses text that looks like one of a few c
 
 ## Set it up
 
-There is no download yet, so you build it, on Windows and with Git. Clone this repository, and in its folder run this with a folder for the programs:
+There is no download yet, so you build it, on Windows, with Git and the [GitHub CLI](https://cli.github.com). Noira's repository is private for now, so sign in once with `gh auth login`. Clone this repository, and in its folder run this with a folder for the programs:
 
 ```
 .\update.bat C:\Tools
