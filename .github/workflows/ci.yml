@@ -19,12 +19,25 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with:
-          repository: kynthesis/Noira
-          path: build/noira
+      # Both are private, so this needs the secret NOIRA_TOKEN. Only this step gets it, and nothing keeps it. Voira stays at one
+      # version, because a newer one may find more.
+      - name: Get Noira and Voira
+        env:
+          GH_TOKEN: ${{ secrets.NOIRA_TOKEN }}
+        run: |
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' clone -q --depth 1 https://github.com/Nolygon/Noira build/noira
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' clone -q https://github.com/Nolygon/Voira build/voira
+          git -C build/voira checkout -q 7e98daa9f77731545b4fe9a872477a0174b2bd00
+          mkdir -p build/noira/build/stage0
+          version=$(sed -n 's/^version=//p' build/noira/stage0)
+          gh release download "compiler-v$version" --repo Nolygon/Noira --pattern noira.exe --output "build/noira/build/stage0/noira-$version.exe"
       - run: cd build/noira && cmd //c '.\bootstrap.bat' && cp build/bootstrap/stage2.exe ../noira.exe
       - run: build/noira.exe test main.na && build/noira.exe build main.na --out build/noiron.exe
+      # Ends with 1 only for findings that aren't in voira.txt.
+      - name: Look for ways to crash with Voira
+        run: |
+          (cd build/voira && ../noira.exe build main.na --out ../voira.exe)
+          PATH="$PWD/build:$PATH" build/voira.exe check main.na --known voira.txt
       - run: pip install mcp && python tests/client.py build/noiron.exe
       - run: sha256sum build/noiron.exe build/noira.exe
       - uses: actions/upload-artifact@v7

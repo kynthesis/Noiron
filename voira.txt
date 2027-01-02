@@ -1,0 +1,10 @@
+# What `voira check main.na` finds and what is fine: these functions need a place that is there, and all of their callers give
+# them one. A new finding stops the checks on GitHub. Fix it, or add its line here when no caller can reach it.
+json.na: after_space: there may be no byte here
+json.na: hex_at: this may get too large for an int
+json.na: hex_at: this part may not be there
+json.na: inside_of: there may be no item here
+json.na: inside_of: there may be no item here
+json.na: is_text: there may be no item here
+json.na: text_of: there may be no item here
+json.na: text_of: there may be no item here

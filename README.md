@@ -98,6 +98,8 @@ Noiron is written in Noira. Only `tests/client.py` is Python, because it uses th
 
 `noira test main.na` runs the tests, and `uv run --no-project --with mcp python tests/client.py build/noiron.exe` the ones with the client.
 
+The checks on GitHub also run [Voira](https://github.com/Nolygon/Voira), which looks for values that crash a function. `voira.txt` has the findings that no caller can reach.
+
 ## The name
 
 "Noiron" hides "noir" in "neuron", because code is a web of connected things too.
