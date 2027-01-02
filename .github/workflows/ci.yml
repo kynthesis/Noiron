@@ -27,7 +27,7 @@ jobs:
         run: |
           git -c credential.helper= -c credential.helper='!gh auth git-credential' clone -q --depth 1 https://github.com/Nolygon/Noira build/noira
           git -c credential.helper= -c credential.helper='!gh auth git-credential' clone -q https://github.com/Nolygon/Voira build/voira
-          git -C build/voira checkout -q 7e98daa9f77731545b4fe9a872477a0174b2bd00
+          git -C build/voira checkout -q a3d87bc2804e413bb841d2729c86358835246978
           mkdir -p build/noira/build/stage0
           version=$(sed -n 's/^version=//p' build/noira/stage0)
           gh release download "compiler-v$version" --repo Nolygon/Noira --pattern noira.exe --output "build/noira/build/stage0/noira-$version.exe"

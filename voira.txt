@@ -8,3 +8,10 @@ json.na: inside_of: there may be no item here
 json.na: is_text: there may be no item here
 json.na: text_of: there may be no item here
 json.na: text_of: there may be no item here
+main.na: look_up: there may be no item here
+main.na: look_up: there may be no item here
+main.na: look_up: there may be no item here
+main.na: look_up: there may be no item here
+main.na: look_up: there may be no item here
+json.na: end_of_text: this may get too large for an int
+json.na: end_of_text: there may be no byte here
